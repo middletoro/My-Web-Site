@@ -145,7 +145,6 @@ function echo(value, isreturn, stream) {
     const write = transin.writable.getWriter();
     document.getElementById("tarea").addEventListener("input", (event) => {
         if (event.inputType == "insertLineBreak" || event.data) write.write(event.data)
-        alert(event.inputType)
     });
     document.getElementById("run").addEventListener("click", function() {
     run_script(document.getElementById("cmd").value,transin, transfer);
