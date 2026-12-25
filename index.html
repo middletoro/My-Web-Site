@@ -1,0 +1,167 @@
+<textarea id="cmd">.set count 3
+.set one 1
+.printchar 12
+.echor === ラッキーナンバー抽選 ===
+.echov count
+.echor ...
+.sleep 1000
+.math count - one count
+.if count 10 2
+.comm 9行目（ダミー）
+.printchar 12
+.rnd 1 100 lucky
+.echo あなたのラッキーナンバーは: 
+.echov lucky
+.echor です！
+</textarea>
+<button id="run">開始</button>
+<br/>
+<textarea id="tarea" style="width: 100%; height: 75%"></textarea>
+<script>try {
+    
+        // global var
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+/**
+ * @type {Map<String, String>}
+ */
+let vars = new Map();
+/**
+ * 
+ * @param {string} batstr 
+ * @param {TransformStream<string,string>} stdin 
+ * @param {TransformStream<string,string>} stdout
+ */
+async function run_script(batstr, stdin, stdout) {
+    const a = stdout.writable.getWriter();
+    const b = stdin.readable.getReader();
+    /**
+     * @type {string[]}
+     */
+    const cmds = batstr.split("\n");
+    for (let i = 0; i < cmds.length; i++) {
+        const cw = cmds[i].trim().split(' ');
+        if (cw.length >= 1) {
+            switch(cw[0]) {
+                case ".comm": break;
+                case ".set": if (cw.length == 3) set(cw[1], cw[2]); else a.write("関数がありません。"); break;
+                case ".echor": if (cw.length >= 2) echo(cw.slice(1), true, a);break;
+                case ".echo": if (cw.length >= 2) echo(cw.slice(1), false, a);break;
+                case ".echov": if (cw.length == 2) echo([vars.get(cw[1])], false, a); break;
+                case ".printchar": if (cw.length == 2) {t = parseInt(cw[1]); if (!isNaN(t)) echo([String.fromCharCode(t)], false, a);}break;
+                case ".getline": if (cw.length == 2) {
+                    let s = "";
+                        
+                    while (true) {
+                        var e = await b.read();
+                        try{
+                        if ( e.value == null||e.value.at(e.value.length  - 1) == '\n' || e.value.at(e.value.length  - 1) == "\r") {
+                            if (e.value != null) 
+                            s += e.value;
+                            break;
+                        }
+                        else {
+                            s += e.value;
+                        }
+                    } catch(e) {alert(e);}
+                    }
+                    vars.set(cw[1], s.trim());
+                }
+                break;
+                case ".math": 
+                    if (cw.length == 5) {
+                        const sa = parseInt(vars.get(cw[1]));
+                        const sb = parseInt(vars.get(cw[3]));
+                        let res = 0;
+                        switch (cw[2]) {
+                            case "+": res = sa + sb; break;
+                            case "-": res = sa - sb; break;
+                            case "*": res = sa * sb; break;
+                            case "/": res = sa / sb; break;
+                            case "^": res = sa ** sb; break;
+                        }
+                        vars.set(cw[4], res.toString());
+                    }
+                break;
+                case ".skip":
+                    if (cw.length == 2) {
+                        i = parseInt(cw[1]) -1;
+                    }
+                    break;
+                case ".if":
+                    if (cw.length == 4)i = (vars.get(cw[1]) == 0 ? parseInt(cw[2]) : parseInt(cw[3]))-1;
+                    break;
+                case ".rnd":
+                    if (cw.length == 4) {
+                        const min = parseInt(cw[1]);
+                        const max = Math.floor(cw[2]);
+                        const range = max - min + 1;
+
+
+  // 偏り（モジュロバイアス）をなくすための上限計算
+                        const maxUint32 = 4294967296; // 2^32
+                        const limit = maxUint32 - (maxUint32 % range);
+                        const array = new Uint32Array(1);
+
+                        let randomVal;
+                        do {
+                            crypto.getRandomValues(array);
+                            randomVal = array[0];
+                        } while (randomVal >= limit);
+                        
+                    vars.set(cw[3], min + (randomVal % range));
+                    }
+
+                    break;
+                    case ".sleep": if (cw.length == 2) await sleep(parseInt(cw[1]));break;
+                    case ".strch": if (cw.length == 4) vars.set(cw[3], (vars.get(cw[1]) == vars.get(cw[2])) ? "0" : "1")
+            }
+        }
+    } 
+        a.releaseLock();
+    b.releaseLock();
+}
+/**
+ * 
+ * @param {string} kname 
+ * @param {string} value 
+ */
+function set(kname, value) {
+    vars.set(kname,value);
+}
+/**
+ * 
+ * @param {string[]} value 
+ * @param {bool} isreturn
+ * @param {WritableStreamDefaultWriter<string>} stream
+ */
+function echo(value, isreturn, stream) {
+    try {
+    stream.write(value.join(" "));
+    if (isreturn) stream.write("\n");
+    } catch (e) {alert(e)}
+}
+    const transfer = new TransformStream()
+    const transin = new TransformStream();
+    const write = transin.writable.getWriter();
+    document.getElementById("tarea").addEventListener("input", (event) => {
+        if (event.inputType == "insertLineBreak" || event.data) write.write(event.data)
+        alert(event.inputType)
+    });
+    document.getElementById("run").addEventListener("click", function() {
+    run_script(document.getElementById("cmd").value,transin, transfer);
+    });
+    var ddd = async() => {
+        var writ = transfer.readable.getReader();
+        while (true) {
+            /** 
+             * 
+             * @type {string}
+             */
+            var w = (await writ.read()).value;
+            if (w.length == 1 && w.charCodeAt(0) == 12) document.getElementById("tarea").value  = ""
+            else document.getElementById("tarea").value += w;
+        }
+    }
+    ddd();
+} catch (e) {alert(e)}
+</script>
